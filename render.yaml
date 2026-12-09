@@ -2,7 +2,6 @@ services:
   - type: web
     name: powder400
     runtime: static
-    plan: free
     buildCommand: echo "No build step required"
     staticPublishPath: .
     headers:
