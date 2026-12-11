@@ -16,24 +16,7 @@
     * { box-sizing: border-box; }
     html, body { width: 100%; min-height: 100%; margin: 0; overflow: auto; }
     body { min-height: 100%; background: radial-gradient(ellipse at 50% -20%, #17253a 0%, #0b111c 48%, #070a10 100%); }
-    .app { min-height: 100vh; display: flex; align-items: center; flex-direction: column; padding: 12px; gap: 10px; }
-    .topbar {
-      width: min(100%, 1000px); min-height: 52px; display: flex; align-items: center; justify-content: space-between;
-      gap: 14px; padding: 8px 12px; border: 1px solid #243247; border-radius: 12px;
-      background: rgba(12, 19, 30, .92); box-shadow: 0 8px 28px rgba(0,0,0,.18);
-    }
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .mark { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: #183b50; color: #a9e8fa; font-weight: 800; letter-spacing: -.08em; }
-    .brand-name { font-size: 14px; font-weight: 750; letter-spacing: .12em; white-space: nowrap; }
-    .brand-sub { margin-top: 2px; color: #8292a8; font-size: 10px; letter-spacing: .13em; }
-    .actions { display: flex; align-items: center; gap: 10px; }
-    #status { color: #91a1b7; font-size: 12px; white-space: nowrap; }
-    button {
-      border: 1px solid #34465e; border-radius: 8px; padding: 8px 12px; color: #eaf4ff;
-      background: #17263a; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
-    }
-    button:hover { background: #213752; border-color: #54708f; }
-    button:focus-visible { outline: 2px solid #7bd5f2; outline-offset: 2px; }
+    .app { min-height: 100vh; display: flex; align-items: flex-start; flex-direction: column; padding: 15px 0 0 15px; gap: 0; }
     .game-frame {
       position: relative; isolation: isolate; flex: 0 0 auto; width: min(100%, 1000px); height: min(70vh, 700px); min-height: 360px; overflow: hidden;
       display: grid; place-items: center; border: 1px solid #27364a; border-radius: 12px;
@@ -54,11 +37,6 @@
     .game-frame:fullscreen { width: 100vw !important; height: 100vh !important; min-width: 0; min-height: 0; border: 0; border-radius: 0; }
     .game-frame:fullscreen #canvas { width: 100%; height: 100%; }
     @media (max-width: 560px) {
-      .app { padding: 7px; gap: 7px; }
-      .topbar { min-height: 48px; padding: 7px 9px; }
-      .brand-sub { display: none; }
-      #status { max-width: 115px; overflow: hidden; text-overflow: ellipsis; }
-      button { padding: 8px 9px; }
       .game-frame:not(.ready) { width: 100%; height: min(65vh, 500px); min-height: 240px; }
       .game-frame.ready { width: max-content; height: max-content; }
       .game-frame { border-radius: 9px; }
@@ -67,19 +45,7 @@
 </head>
 <body>
   <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <div class="mark" aria-hidden="true">P4</div>
-        <div>
-          <div class="brand-name">POWDER 400</div>
-          <div class="brand-sub">WEBASSEMBLY EDITION</div>
-        </div>
-      </div>
-      <div class="actions">
-        <span id="status" role="status" aria-live="polite">Starting…</span>
-        <button id="fullscreen" type="button">Fullscreen</button>
-      </div>
-    </header>
+
 
     <main id="game-frame" class="game-frame" aria-label="Powder 400 game area">
       <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="0"></canvas>
@@ -100,8 +66,6 @@
       const spinner = document.getElementById('spinner');
       const loadingTitle = document.getElementById('loading-title');
       const loadingCopy = document.getElementById('loading-copy');
-      const status = document.getElementById('status');
-      const fullscreenButton = document.getElementById('fullscreen');
 
       function showError(message) {
         spinner.hidden = true;
@@ -109,7 +73,6 @@
         loadingCopy.textContent = String(message || 'An unknown error occurred.').slice(0, 1200);
         loadingCopy.classList.add('error');
         loading.style.display = 'flex';
-        status.textContent = 'Startup error';
         console.error(message);
       }
 
@@ -139,7 +102,6 @@
         frame.classList.add('ready');
         canvas.style.display = 'block';
         loading.style.display = 'none';
-        status.textContent = 'Ready';
         canvas.focus({ preventScroll: true });
       };
 
@@ -155,24 +117,6 @@
       window.addEventListener('unhandledrejection', (event) => {
         const reason = event.reason;
         showError(reason && reason.message ? reason.message : reason || 'A background task failed.');
-      });
-
-      fullscreenButton.addEventListener('click', async () => {
-        try {
-          if (!document.fullscreenElement) {
-            await frame.requestFullscreen();
-          } else {
-            await document.exitFullscreen();
-          }
-        } catch (error) {
-          status.textContent = 'Fullscreen unavailable';
-          console.warn(error);
-        }
-      });
-      document.addEventListener('fullscreenchange', () => {
-        const fullscreen = Boolean(document.fullscreenElement);
-        fullscreenButton.textContent = fullscreen ? 'Exit fullscreen' : 'Fullscreen';
-        if (!fullscreen) syncFrameToCanvas();
       });
 
       try {
