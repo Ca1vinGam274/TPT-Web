@@ -14,11 +14,11 @@
       color: #e8edf5;
     }
     * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    html, body { width: 100%; min-height: 100%; margin: 0; overflow: auto; }
     body { min-height: 100%; background: radial-gradient(ellipse at 50% -20%, #17253a 0%, #0b111c 48%, #070a10 100%); }
-    .app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding: 12px; gap: 10px; }
+    .app { min-height: 100vh; display: flex; align-items: center; flex-direction: column; padding: 12px; gap: 10px; }
     .topbar {
-      min-height: 52px; display: flex; align-items: center; justify-content: space-between;
+      width: min(100%, 1000px); min-height: 52px; display: flex; align-items: center; justify-content: space-between;
       gap: 14px; padding: 8px 12px; border: 1px solid #243247; border-radius: 12px;
       background: rgba(12, 19, 30, .92); box-shadow: 0 8px 28px rgba(0,0,0,.18);
     }
@@ -35,11 +35,12 @@
     button:hover { background: #213752; border-color: #54708f; }
     button:focus-visible { outline: 2px solid #7bd5f2; outline-offset: 2px; }
     .game-frame {
-      position: relative; isolation: isolate; flex: 1; min-height: 0; overflow: hidden;
+      position: relative; isolation: isolate; flex: 0 0 auto; width: min(100%, 1000px); height: min(70vh, 700px); min-height: 360px; overflow: hidden;
       display: grid; place-items: center; border: 1px solid #27364a; border-radius: 12px;
       background: #05070b; box-shadow: 0 16px 50px rgba(0,0,0,.34);
     }
-    #canvas { display: none; width: 100%; height: 100%; border: 0; outline: 0; background: #000; touch-action: none; }
+    .game-frame.ready { min-width: 0; min-height: 0; width: max-content; height: max-content; }
+    #canvas { display: none; width: auto; height: auto; max-width: none; max-height: none; border: 0; outline: 0; background: #000; touch-action: none; }
     .loading {
       position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center;
@@ -50,7 +51,7 @@
     .loading-title { font-size: 14px; font-weight: 700; }
     .loading-copy { max-width: 540px; color: #91a1b7; font-size: 12px; line-height: 1.55; }
     .error { color: #ffb6b6; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .game-frame:fullscreen { border: 0; border-radius: 0; }
+    .game-frame:fullscreen { width: 100vw !important; height: 100vh !important; min-width: 0; min-height: 0; border: 0; border-radius: 0; }
     .game-frame:fullscreen #canvas { width: 100%; height: 100%; }
     @media (max-width: 560px) {
       .app { padding: 7px; gap: 7px; }
@@ -58,6 +59,8 @@
       .brand-sub { display: none; }
       #status { max-width: 115px; overflow: hidden; text-overflow: ellipsis; }
       button { padding: 8px 9px; }
+      .game-frame:not(.ready) { width: 100%; height: min(65vh, 500px); min-height: 240px; }
+      .game-frame.ready { width: max-content; height: max-content; }
       .game-frame { border-radius: 9px; }
     }
   </style>
@@ -117,7 +120,23 @@
         return;
       }
 
+      // Keep the game at its native canvas resolution. Only the explicit
+      // Fullscreen button allows the canvas to scale to the display.
+      const syncFrameToCanvas = () => {
+        if (document.fullscreenElement) return;
+        const width = Math.max(1, canvas.width);
+        const height = Math.max(1, canvas.height);
+        // Include the frame's two 1px borders in its outside dimensions.
+        frame.style.width = `${width + 2}px`;
+        frame.style.height = `${height + 2}px`;
+      };
+
+      const canvasSizeObserver = new MutationObserver(syncFrameToCanvas);
+      canvasSizeObserver.observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] });
+
       window.mark_presentable = () => {
+        syncFrameToCanvas();
+        frame.classList.add('ready');
         canvas.style.display = 'block';
         loading.style.display = 'none';
         status.textContent = 'Ready';
@@ -151,7 +170,9 @@
         }
       });
       document.addEventListener('fullscreenchange', () => {
-        fullscreenButton.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+        const fullscreen = Boolean(document.fullscreenElement);
+        fullscreenButton.textContent = fullscreen ? 'Exit fullscreen' : 'Fullscreen';
+        if (!fullscreen) syncFrameToCanvas();
       });
 
       try {
