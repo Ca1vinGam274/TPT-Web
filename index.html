@@ -21,7 +21,13 @@
       position: relative; isolation: isolate; flex: 0 0 auto; width: min(100%, 1000px); height: min(70vh, 700px); min-height: 360px; overflow: hidden;
       display: grid; place-items: center; border: 1px solid #27364a; border-radius: 0;
       background: #05070b; box-shadow: 0 16px 50px rgba(0,0,0,.34);
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     }
+    .game-frame *, .game-frame *::before, .game-frame *::after {
+      -webkit-user-select: none; user-select: none; -webkit-user-drag: none;
+    }
+    .game-frame ::selection { background: transparent; }
+    #canvas { -webkit-user-drag: none; }
     .game-frame.ready { min-width: 0; min-height: 0; width: max-content; height: max-content; }
     #canvas { display: none; width: auto; height: auto; max-width: none; max-height: none; border: 0; outline: 0; background: #000; touch-action: none; }
     .loading {
@@ -105,19 +111,33 @@
         canvas.focus({ preventScroll: true });
       };
 
-      // Prevent Space from scrolling the webpage while keeping the key event
-      // available to the game when its canvas is focused.
-      window.addEventListener('keydown', (event) => {
-        if (event.code !== 'Space') return;
-        const target = event.target;
-        const isEditable = target && (
-          target.isContentEditable ||
-          /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
-        );
-        if (!isEditable) event.preventDefault();
-      }, { capture: true });
-
+      // Safari on iPad can interpret a trackpad drag as text/element selection.
+      // Keep selection and native drag gestures from painting over the game.
+      frame.addEventListener('selectstart', (event) => event.preventDefault());
+      frame.addEventListener('dragstart', (event) => event.preventDefault());
+      // Safari on iPad treats Control-click as a context-menu gesture. Keep
+      // that browser menu from stealing the gesture from the game canvas.
+      frame.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        canvas.focus({ preventScroll: true });
+      });
       canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
+
+      // Prevent Space from scrolling the webpage while the game is active.
+      // Do not intercept spaces typed into real HTML text-entry controls.
+      window.addEventListener('keydown', (event) => {
+        if (event.code !== 'Space' || event.defaultPrevented) return;
+
+        const target = event.target;
+        const isTextEntry = target instanceof HTMLElement && (
+          target.isContentEditable ||
+          target.matches('input, textarea, select')
+        );
+
+        if (!isTextEntry && (target === canvas || target === document.body || target === document.documentElement)) {
+          event.preventDefault();
+        }
+      });
       canvas.addEventListener('webglcontextlost', (event) => {
         event.preventDefault();
         showError('The graphics context was lost. Reload the page to try again.');
